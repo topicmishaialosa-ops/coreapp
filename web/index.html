@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoreApp // C+Rust</title>
+<style>
+  :root {
+    --bg: #000000;
+    --panel: #070709;
+    --surface: #0e0e11;
+    --surface-hover: #17171b;
+    --line: #26262b;
+    --line-strong: #3f3f46;
+    --line-hover: #5a5a63;
+    --fg: #ffffff;
+    --muted: #9a9aa3;
+    --dim: #5b5b64;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { height: 100%; }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'IBM Plex Mono', 'JetBrains Mono', 'Consolas', monospace;
+    font-size: 15px;
+    display: flex;
+    justify-content: center;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 1560px;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 26px 32px 22px;
+  }
+
+  /* ---------- Верхняя строка ---------- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+
+  .brand { font-size: 24px; font-weight: 700; letter-spacing: -0.4px; }
+  .brand span { color: var(--muted); font-weight: 500; }
+
+  .spacer { flex: 1; }
+
+  .chips { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  .chip {
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 9px 15px;
+    white-space: nowrap;
+  }
+
+  .chip b { color: #ffffff; font-weight: 600; }
+
+  .ghost {
+    background: var(--surface);
+    color: #ffffff;
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    padding: 12px 20px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+
+  .ghost:hover { background: var(--surface-hover); border-color: var(--line-hover); }
+
+  /* ---------- Табы ---------- */
+  .tabs {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 14px;
+  }
+
+  .tab {
+    appearance: none;
+    background: var(--surface);
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px 30px;
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+
+  .tab:hover { color: #ffffff; background: var(--surface-hover); border-color: var(--line-strong); }
+
+  .tab.active {
+    background: #1c1c21;
+    color: #ffffff;
+    border-color: #71717a;
+  }
+
+  /* ---------- Контент табов ---------- */
+  .content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  .panel { display: none; }
+
+  .panel.active { display: block; }
+
+  .panel-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+    margin: 2px 0 16px;
+  }
+
+  .panel-title {
+    font-size: 13px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.8px;
+  }
+
+  .panel-note { font-size: 13px; color: var(--dim); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .qbtn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    text-align: left;
+    background: var(--surface);
+    color: #ffffff;
+    border: 1px solid var(--line-strong);
+    border-radius: 16px;
+    padding: 22px 24px;
+    min-height: 104px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.05s;
+  }
+
+  .qbtn:hover { background: var(--surface-hover); border-color: var(--line-hover); }
+  .qbtn:active { transform: translateY(1px); }
+
+  .qbtn .qtitle { font-size: 18px; font-weight: 700; letter-spacing: -0.2px; }
+
+  .qbtn .qcmd {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: inherit;
+    word-break: break-all;
+  }
+
+  .qbtn.dark {
+    background: #09090b;
+    color: #ffffff;
+    border-color: var(--line);
+  }
+
+  .qbtn.dark:hover { background: var(--surface-hover); border-color: var(--line-hover); }
+  .qbtn.dark .qcmd { color: var(--dim); }
+
+  /* Поле ввода аргументов mtkclient */
+  .inline-capsule {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 16px;
+    padding: 8px 8px 8px 18px;
+    margin-bottom: 16px;
+  }
+
+  .inline-capsule:focus-within { border-color: var(--line-hover); }
+
+  .inline-capsule input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 15px;
+    padding: 8px 0;
+  }
+
+  .inline-capsule input::placeholder { color: var(--dim); }
+
+  .action-btn {
+    background: var(--surface-hover);
+    color: #ffffff;
+    border: 1px solid var(--line-hover);
+    border-radius: 11px;
+    padding: 12px 22px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+
+  .action-btn:hover { background: #232329; border-color: #71717a; }
+
+  /* ---------- Консоль ---------- */
+  .console {
+    height: 36vh;
+    min-height: 230px;
+    background: var(--panel);
+    border: 1px solid var(--line-strong);
+    border-radius: 18px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .console-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 0.4px;
+  }
+
+  .log-lines {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    color: #d4d4d8;
+    font-size: 14px;
+    line-height: 1.8;
+    padding-right: 6px;
+  }
+
+  .log-lines .tag { color: #6b6b73; }
+  .log-lines .tag.error { color: #f87171; }
+  .log-lines .tag.warn { color: #fbbf24; }
+  .log-lines .tag.action { color: #ffffff; font-weight: 700; }
+  .log-lines .tag.c-core { color: #a3e635; }
+  .log-lines .tag.mtk { color: #7dd3fc; }
+  .log-lines .tag.help { color: #c4b5fd; }
+  .log-lines .tag.search { color: #93c5fd; }
+
+  .modal {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(0, 0, 0, 0.74);
+  }
+
+  .modal.open { display: flex; }
+
+  .modal-card {
+    width: min(980px, 100%);
+    max-height: 82vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border: 1px solid var(--line-strong);
+    border-radius: 18px;
+    overflow: hidden;
+  }
+
+  .modal-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .modal-head .modal-title {
+    color: #ffffff;
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  .modal-head .modal-note {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .modal-head .ghost { margin-left: auto; }
+
+  .modal-body {
+    overflow: auto;
+    padding: 8px 20px 20px;
+  }
+
+  .search-item {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .search-item:last-child { border-bottom: none; }
+
+  .search-line {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .search-badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+  }
+
+  .search-badge.img {
+    color: #4ade80;
+    border-color: #166534;
+  }
+
+  .search-badge.file {
+    color: #fbbf24;
+    border-color: #92400e;
+  }
+
+  .search-title {
+    flex: 1;
+    min-width: 0;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .search-download {
+    flex-shrink: 0;
+    padding: 6px 11px;
+    border: 1px solid #166534;
+    border-radius: 9px;
+    color: #4ade80;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .search-download:hover {
+    background: rgba(74, 222, 128, 0.1);
+  }
+
+  .search-title:hover { text-decoration: underline; }
+
+  .search-url {
+    margin-top: 5px;
+    color: var(--dim);
+    font-size: 12px;
+    word-break: break-all;
+  }
+
+  .search-snippet {
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .input-capsule {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 16px;
+    padding: 8px 8px 8px 18px;
+  }
+
+  .input-capsule:focus-within { border-color: var(--line-hover); }
+
+  .input-capsule input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 15px;
+    padding: 8px 0;
+  }
+
+  .input-capsule input::placeholder { color: var(--dim); }
+
+  .send {
+    background: var(--surface-hover);
+    color: #ffffff;
+    border: 1px solid var(--line-hover);
+    border-radius: 11px;
+    padding: 12px 24px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+
+  .send:hover { background: #232329; border-color: #71717a; }
+
+  ::-webkit-scrollbar { width: 9px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2a2a2e; border-radius: 8px; }
+  ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+
+  @media (max-width: 1100px) {
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 760px) {
+    .grid { grid-template-columns: 1fr; }
+    .app { padding: 16px; }
+    .console { height: 40vh; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="app">
+
+    <header class="topbar">
+      <div class="brand">CoreApp <span>// C+Rust</span></div>
+      <div class="spacer"></div>
+      <div class="chips">
+        <span class="chip">C: <b id="stC">...</b></span>
+        <span class="chip">mtkclient: <b id="stBackend">...</b></span>
+        <span class="chip"><b id="stOps">0</b> операций</span>
+        <span class="chip"><b id="stLatency">—</b> мс</span>
+      </div>
+      <button class="ghost" onclick="exportLog()">Экспорт</button>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="brom" role="tab">BROM</button>
+      <button class="tab" data-tab="payload" role="tab">Payload</button>
+      <button class="tab" data-tab="mtk" role="tab">mtkclient</button>
+      <button class="tab" data-tab="tools" role="tab">Утилиты</button>
+    </nav>
+
+    <main class="content">
+
+      <section class="panel active" id="tab-brom">
+        <div class="panel-head">
+          <span class="panel-title">BROM и устройство</span>
+          <span class="panel-note">VID 0e8d · BROM / preloader / DA</span>
+        </div>
+        <div class="grid">
+          <button class="qbtn" onclick="exec('brom')">
+            <span class="qtitle">Поймать BROM</span>
+            <span class="qcmd">brom</span>
+          </button>
+          <button class="qbtn" onclick="exec('status')">
+            <span class="qtitle">Статус ядра</span>
+            <span class="qcmd">status</span>
+          </button>
+          <button class="qbtn" onclick="exec('info')">
+            <span class="qtitle">Инфо устройства</span>
+            <span class="qcmd">info</span>
+          </button>
+          <button class="qbtn" onclick="exec('mtk printgpt')">
+            <span class="qtitle">Таблица разделов</span>
+            <span class="qcmd">mtk printgpt</span>
+          </button>
+          <button class="qbtn" onclick="exec('unlock')">
+            <span class="qtitle">Проверка разблокировки</span>
+            <span class="qcmd">unlock</span>
+          </button>
+          <button class="qbtn" onclick="exec('anti-bootloop')">
+            <span class="qtitle">Антибутлуп: план</span>
+            <span class="qcmd">anti-bootloop</span>
+          </button>
+          <button class="qbtn dark" onclick="antiBootloop()">
+            <span class="qtitle">Антибутлуп: выполнить...</span>
+            <span class="qcmd">стереть данные</span>
+          </button>
+          <button class="qbtn" onclick="bootFix(false)">
+            <span class="qtitle">Починить boot: план...</span>
+            <span class="qcmd">stock boot.img</span>
+          </button>
+          <button class="qbtn dark" onclick="bootFix(true)">
+            <span class="qtitle">Починить boot: записать...</span>
+            <span class="qcmd">с резервной копией</span>
+          </button>
+          <button class="qbtn" onclick="bootSearch('precise')">
+            <span class="qtitle">Найти boot: точный...</span>
+            <span class="qcmd">точная модель</span>
+          </button>
+          <button class="qbtn" onclick="bootSearch('general')">
+            <span class="qtitle">Найти boot: общий...</span>
+            <span class="qcmd">шире, больше ссылок</span>
+          </button>
+          <button class="qbtn" onclick="exec('brom')">
+            <span class="qtitle">Сканировать USB</span>
+            <span class="qcmd">brom</span>
+          </button>
+          <button class="qbtn" onclick="exec('mtk gettargetconfig')">
+            <span class="qtitle">Конфиг таргета</span>
+            <span class="qcmd">mtk gettargetconfig</span>
+          </button>
+          <button class="qbtn" onclick="exec('start')">
+            <span class="qtitle">Запустить ядро</span>
+            <span class="qcmd">start</span>
+          </button>
+          <button class="qbtn dark" onclick="exec('reset')">
+            <span class="qtitle">Сбросить состояние</span>
+            <span class="qcmd">reset</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="panel" id="tab-payload">
+        <div class="panel-head">
+          <span class="panel-title">Payload и DA</span>
+          <span class="panel-note">поиск · загрузка · контрольные суммы</span>
+        </div>
+        <div class="grid">
+          <button class="qbtn" onclick="exec('payload find')">
+            <span class="qtitle">Найти payload</span>
+            <span class="qcmd">payload find</span>
+          </button>
+          <button class="qbtn" onclick="payloadFindDir()">
+            <span class="qtitle">Найти в каталоге...</span>
+            <span class="qcmd">payload find &lt;dir&gt;</span>
+          </button>
+          <button class="qbtn" onclick="payloadLoad()">
+            <span class="qtitle">Загрузить payload...</span>
+            <span class="qcmd">payload load &lt;file&gt;</span>
+          </button>
+          <button class="qbtn" onclick="exec('payload info')">
+            <span class="qtitle">Инфо payload</span>
+            <span class="qcmd">payload info</span>
+          </button>
+          <button class="qbtn" onclick="payloadLoad()">
+            <span class="qtitle">CRC файла...</span>
+            <span class="qcmd">payload load &lt;file&gt;</span>
+          </button>
+          <button class="qbtn dark" onclick="exec('clear')">
+            <span class="qtitle">Очистить журнал</span>
+            <span class="qcmd">clear</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="panel" id="tab-mtk">
+        <div class="panel-head">
+          <span class="panel-title">mtkclient</span>
+          <span class="panel-note">прямые команды через бэкенд</span>
+        </div>
+        <div class="inline-capsule">
+          <input id="mtkArgs" placeholder="аргументы mtkclient, например: printgpt" autocomplete="off">
+          <button class="action-btn" onclick="mtkCustom()">Выполнить</button>
+        </div>
+        <div class="grid">
+          <button class="qbtn" onclick="exec('mtk printgpt')">
+            <span class="qtitle">printgpt</span>
+            <span class="qcmd">таблица разделов</span>
+          </button>
+          <button class="qbtn" onclick="exec('mtk gettargetconfig')">
+            <span class="qtitle">gettargetconfig</span>
+            <span class="qcmd">конфигурация таргета</span>
+          </button>
+          <button class="qbtn" onclick="exec('mtk dumpbrom')">
+            <span class="qtitle">dumpbrom</span>
+            <span class="qcmd">дамп BROM</span>
+          </button>
+          <button class="qbtn" onclick="exec('mtk printgpt --auth')">
+            <span class="qtitle">printgpt --auth</span>
+            <span class="qcmd">с авторизацией</span>
+          </button>
+          <button class="qbtn" onclick="exec('mtk reset')">
+            <span class="qtitle">reset</span>
+            <span class="qcmd">перезагрузка устройства</span>
+          </button>
+          <button class="qbtn dark" onclick="exec('mtk')">
+            <span class="qtitle">Справка mtkclient</span>
+            <span class="qcmd">mtk без аргументов</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="panel" id="tab-tools">
+        <div class="panel-head">
+          <span class="panel-title">Утилиты</span>
+          <span class="panel-note">служебные операции</span>
+        </div>
+        <div class="grid">
+          <button class="qbtn" onclick="exec('version')">
+            <span class="qtitle">Версия</span>
+            <span class="qcmd">version</span>
+          </button>
+          <button class="qbtn" onclick="exec('help')">
+            <span class="qtitle">Справка</span>
+            <span class="qcmd">help</span>
+          </button>
+          <button class="qbtn" onclick="exec('status')">
+            <span class="qtitle">Состояние</span>
+            <span class="qcmd">status</span>
+          </button>
+          <button class="qbtn" onclick="exec('start')">
+            <span class="qtitle">Запустить ядро</span>
+            <span class="qcmd">start</span>
+          </button>
+          <button class="qbtn" onclick="exec('clear')">
+            <span class="qtitle">Очистить журнал</span>
+            <span class="qcmd">clear</span>
+          </button>
+          <button class="qbtn" onclick="exportLog()">
+            <span class="qtitle">Экспорт журнала</span>
+            <span class="qcmd">скачать .txt</span>
+          </button>
+          <button class="qbtn dark" onclick="exec('reset')">
+            <span class="qtitle">Сброс</span>
+            <span class="qcmd">reset</span>
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+    <section class="console">
+      <div class="console-head">
+        <span>Журнал</span>
+        <span id="consoleStatus">ядро остановлено</span>
+      </div>
+      <div class="log-lines" id="logs"></div>
+      <div class="input-capsule">
+        <input id="cmdInput" placeholder="команда: brom, payload find, mtk printgpt, help" autocomplete="off">
+        <button class="send" onclick="sendCommand()">Отправить</button>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="modal" id="searchModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title" id="searchTitle">Результаты поиска</div>
+          <div class="modal-note" id="searchMode"></div>
+        </div>
+        <button class="ghost" id="searchClose">Закрыть</button>
+      </div>
+      <div class="modal-body" id="searchList"></div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

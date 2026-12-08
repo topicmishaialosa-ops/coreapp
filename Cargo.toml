@@ -1,0 +1,17 @@
+[package]
+name = "coreapp"
+version = "0.1.0"
+edition = "2021"
+description = "CoreApp // C+Rust - MTK BROM toolkit GUI (own C core + mtkclient bridge)"
+
+[[bin]]
+name = "coreapp"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 2
+lto = true
+strip = true
+
+[dependencies]
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "wayland", "x11", "clipboard"] }
